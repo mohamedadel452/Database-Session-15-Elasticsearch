@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unit 01: Elasticsearch Architecture — Shards, Replicas, Inverted Index, Analyzers &amp; BM25 Scoring</title>
+  <style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-alt: #f1f5f9;
+  --text: #0f172a;
+  --muted: #475569;
+  --border: #e2e8f0;
+  --primary: #1d4ed8;
+  --primary-soft: #dbeafe;
+  --accent: #0f766e;
+  --code-bg: #0f172a;
+  --code-text: #e2e8f0;
+  --inline-code-bg: #e2e8f0;
+  --inline-code-text: #0f172a;
+  --warn-bg: #fef3c7;
+  --warn-border: #d97706;
+  --tip-bg: #dcfce7;
+  --tip-border: #16a34a;
+  --note-bg: #e0f2fe;
+  --note-border: #0284c7;
+  --imp-bg: #f3e8ff;
+  --imp-border: #7c3aed;
+}
+
+[data-theme="dark"] {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-alt: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #334155;
+  --primary: #60a5fa;
+  --primary-soft: #1e3a8a;
+  --accent: #2dd4bf;
+  --code-bg: #020617;
+  --code-text: #e2e8f0;
+  --inline-code-bg: #1e293b;
+  --inline-code-text: #93c5fd;
+  --warn-bg: #451a03;
+  --warn-border: #f59e0b;
+  --tip-bg: #052e16;
+  --tip-border: #22c55e;
+  --note-bg: #082f49;
+  --note-border: #38bdf8;
+  --imp-bg: #2e1065;
+  --imp-border: #a78bfa;
+}
+
+* { box-sizing: border-box; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 2.05;
+  direction: rtl;
+  text-align: right;
+  word-spacing: 0.03em;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0.7rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.topbar a { color: var(--primary); text-decoration: none; font-weight: 700; }
+.topbar-nav { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+.theme-btn {
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35rem 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.container {
+  max-width: 980px;
+  margin: 1.5rem auto 3rem;
+  padding: 2rem 2.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+}
+
+h1, h2, h3, h4 {
+  color: var(--text);
+  font-weight: 800;
+  line-height: 1.4;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+h1 {
+  font-size: 1.9rem;
+  border-bottom: 3px solid var(--primary);
+  padding-bottom: 0.6rem;
+  margin: 0 0 1.2rem 0;
+}
+h2 {
+  font-size: 1.4rem;
+  margin: 2.2rem 0 0.9rem 0;
+  padding-right: 0.75rem;
+  border-right: 4px solid var(--primary);
+}
+h3 { font-size: 1.12rem; margin: 1.6rem 0 0.7rem 0; color: var(--primary); }
+
+p { margin: 0.9rem 0; }
+ul, ol { padding-right: 1.6rem; margin: 0.8rem 0 1rem 0; }
+li { margin: 0.55rem 0; line-height: 1.95; }
+
+a { color: var(--primary); }
+bdi { unicode-bidi: isolate; }
+
+code {
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  font-size: 0.84em;
+  background: var(--inline-code-bg);
+  color: var(--inline-code-text);
+  padding: 0.06rem 0.38rem;
+  margin: 0 0.16rem;
+  border-radius: 5px;
+  direction: ltr;
+  unicode-bidi: isolate;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+pre, .codehilite {
+  direction: ltr !important;
+  text-align: left !important;
+  background: var(--code-bg);
+  color: var(--code-text);
+  border-radius: 10px;
+  padding: 0.95rem 1.2rem;
+  overflow-x: auto;
+  margin: 1.2rem 0;
+  border: 1px solid #1e293b;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+pre code, .codehilite code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Pygments Highlighting (One-Dark inspired) */
+.codehilite .k, .codehilite .kd, .codehilite .kn, .codehilite .kr { color: #c084fc; font-weight: 600; }
+.codehilite .s, .codehilite .s1, .codehilite .s2 { color: #86efac; }
+.codehilite .c, .codehilite .c1, .codehilite .cm { color: #94a3b8; font-style: italic; }
+.codehilite .mi, .codehilite .mf, .codehilite .m { color: #fbbf24; }
+.codehilite .nf, .codehilite .nb { color: #38bdf8; }
+.codehilite .o { color: #f472b6; }
+.codehilite .nv { color: #fdba74; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.2rem 0;
+  font-size: 0.93rem;
+  break-inside: avoid;
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: 0.65rem 0.85rem;
+  vertical-align: top;
+}
+th {
+  background: var(--surface-alt);
+  font-weight: 700;
+  color: var(--text);
+}
+tr:nth-child(even) td { background: rgba(148, 163, 184, 0.06); }
+
+blockquote {
+  margin: 1rem 0;
+  padding: 0.9rem 1.2rem;
+  border-right: 4px solid var(--note-border);
+  background: var(--note-bg);
+  border-radius: 8px;
+  break-inside: avoid;
+}
+blockquote.callout-warning { border-right-color: var(--warn-border); background: var(--warn-bg); }
+blockquote.callout-tip { border-right-color: var(--tip-border); background: var(--tip-bg); }
+blockquote.callout-important { border-right-color: var(--imp-border); background: var(--imp-bg); }
+
+details {
+  margin: 1rem 0;
+  padding: 0.8rem 1.1rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  break-inside: avoid;
+}
+summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.toc-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.9rem 1.25rem;
+  margin-bottom: 1.5rem;
+  break-inside: avoid;
+}
+.toc-box h3 { margin: 0 0 0.5rem 0; font-size: 1.05rem; }
+.toc-box ul {
+  margin: 0;
+  padding-right: 1.2rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 1.5rem;
+  list-style-type: disc;
+}
+.toc-box ul ul { display: none; }
+.toc-box li { margin: 0.15rem 0; font-size: 0.92rem; }
+
+.mermaid-box {
+  direction: ltr;
+  text-align: center;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  margin: 1.2rem 0;
+  break-inside: avoid;
+}
+.mermaid-fallback {
+  direction: ltr;
+  text-align: left;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.card {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.card:hover { transform: translateY(-2px); border-color: var(--primary); }
+.card-title { font-weight: 800; color: var(--primary); font-size: 1.05rem; margin-bottom: 0.3rem; }
+.card-meta { font-size: 0.85rem; color: var(--muted); }
+
+@media print {
+  @page { size: A4; margin: 16mm 14mm; }
+  body { background: #fff !important; color: #000 !important; font-size: 10.5pt; line-height: 1.95; }
+  p { margin: 0.75rem 0; }
+  li { margin: 0.45rem 0; line-height: 1.9; }
+  code { font-size: 0.82em; padding: 0.04rem 0.32rem; margin: 0 0.14rem; }
+  .topbar, .theme-btn { display: none !important; }
+  .container { max-width: 100%; margin: 0; padding: 0; border: none; box-shadow: none; }
+  pre, .codehilite {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 0.75rem 0.95rem !important;
+    margin: 1rem 0 !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  .mermaid-box { break-inside: avoid; padding: 0.6rem; }
+  .mermaid-box svg { max-width: 100% !important; max-height: 220mm !important; height: auto !important; }
+  .codehilite .k, .codehilite .kd, .codehilite .kn, .codehilite .kr { color: #6d28d9 !important; }
+  .codehilite .s, .codehilite .s1, .codehilite .s2 { color: #15803d !important; }
+  .codehilite .c, .codehilite .c1, .codehilite .cm { color: #64748b !important; }
+  .codehilite .nf, .codehilite .nb { color: #0369a1 !important; }
+  .codehilite .mi, .codehilite .mf, .codehilite .m { color: #b45309 !important; }
+  details { border: 1px solid #cbd5e1; break-inside: auto !important; }
+  details[open] > summary { margin-bottom: 0.4rem; }
+}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="topbar-nav">
+      <a href="00-index.html">🏠 الرئيسية</a>
+      <a href="practice.html">🧪 التدريبات (Practice)</a><a href="resources.html">📚 المصادر (Resources)</a>
+    </nav>
+    <button id="themeToggle" class="theme-btn" type="button">🌓 تبديل المظهر</button>
+  </header>
+  <main class="container">
+    <div class="toc-box"><h3>فهرس المحتويات (Table of Contents)</h3><div class="toc">
+<ul>
+<li><a dir="ltr" href="#1-slide-recap" style="display:inline-block;">1. Slide Recap</a></li>
+<li><a dir="ltr" href="#2-from-zero" style="display:inline-block;">2. From Zero</a></li>
+<li><a dir="ltr" href="#3-deep-dive" style="display:inline-block;">3. Deep Dive</a></li>
+<li><a dir="ltr" href="#4-beyond-the-slides" style="display:inline-block;">4. Beyond the Slides</a></li>
+<li><a dir="ltr" href="#5-comparisons" style="display:inline-block;">5. Comparisons</a></li>
+<li><a dir="ltr" href="#6-definitions" style="display:inline-block;">6. Definitions</a></li>
+<li><a dir="ltr" href="#7-real-world-usage" style="display:inline-block;">7. Real-World Usage</a></li>
+<li><a dir="ltr" href="#8-common-mistakes" style="display:inline-block;">8. Common Mistakes</a></li>
+<li><a dir="ltr" href="#9-best-practices" style="display:inline-block;">9. Best Practices</a></li>
+<li><a dir="ltr" href="#10-senior-insights" style="display:inline-block;">10. Senior Insights</a></li>
+<li><a dir="ltr" href="#11-interview-questions" style="display:inline-block;">11. Interview Questions</a></li>
+<li><a dir="ltr" href="#12-cheat-sheet" style="display:inline-block;">12. Cheat Sheet</a></li>
+</ul>
+</div>
+</div>
+    <h1 id="unit-01-elasticsearch-architecture-shards-replicas-inverted-index-analyzers-bm25-scoring">Unit 01: Elasticsearch Architecture — Shards, Replicas, Inverted Index, Analyzers &amp; BM25 Scoring</h1>
+<blockquote>
+<p><strong>Official Source Basis:</strong> Elastic Official Documentation (<em>Getting Started</em>, <em>Text Analysis Overview</em>) &amp; Microsoft Learn (<em>Choose a search data store</em>)<br/>
+<strong>Target Engine:</strong> Elasticsearch 8.x / 9.x (Apache Lucene)</p>
+</blockquote>
+<hr/>
+<h2 dir="ltr" id="1-slide-recap" style="text-align: right;">1. Slide Recap</h2>
+<p>استناداً إلى التوثيق الرسمي من <strong>Elastic</strong> و <strong>Microsoft Learn (Azure Architecture Center)</strong>، يُعد <strong>Elasticsearch</strong> محرك بحث وتحليل موزعاً مبنياً فوق مكتبة <strong>Apache Lucene</strong>، يعمل بواجهة <bdi dir="ltr">RESTful JSON</bdi> ويوفر بحثاً فائق السرعة في ملايين ومليارات الوثائق:</p>
+<ul>
+<li><strong>البنية الموزعة (<bdi dir="ltr">Cluster Architecture</bdi>):</strong></li>
+<li><strong>Cluster:</strong> مجموعة من السيرفرات (<strong>Nodes</strong>) تتعاون لتخزين كل البيانات والبحث فيها.</li>
+<li><strong>Index:</strong> المقابل المنطقي للـ <bdi dir="ltr">Table</bdi> في <bdi dir="ltr">SQL</bdi> — يضم مجموعة من الوثائق (<strong>Documents</strong>) بصيغة <bdi dir="ltr">JSON.</bdi></li>
+<li><strong>Primary Shard:</strong> كل <bdi dir="ltr">Index</bdi> يُقسّم أفقياً إلى شرائح مستقلة؛ <strong>كل <bdi dir="ltr">Shard</bdi> هو فعلياً محرك <bdi dir="ltr">Apache Lucene</bdi> كامل مستقل!</strong></li>
+<li><strong>Replica Shard:</strong> نسخة مطابقة للـ <bdi dir="ltr">Primary Shard</bdi> على <strong><bdi dir="ltr">Node</bdi> آخر مختلف</strong>؛ تحقق هدفين: <strong><bdi dir="ltr">High Availability</bdi> (التوافر العالي عند سقوط <bdi dir="ltr">Node</bdi>)</strong> و <strong><bdi dir="ltr">Read Scaling</bdi> (توزيع استعلامات البحث على <bdi dir="ltr">Primary + Replicas</bdi> معاً!)</strong>.</li>
+<li><strong>الـ <bdi dir="ltr">Inverted Index</bdi> (الفهرس المقلوب):</strong> يربط كل كلمة (<code dir="ltr">Term</code>) بقائمة معرّفات الوثائق (<code dir="ltr">DocIDs</code>) ومواضعها وتكرارها (على عكس الجداول التقليدية التي تربط الصف بالنص).</li>
+<li><strong>خط أنابيب التحليل النصي (<bdi dir="ltr">Text Analysis Pipeline</bdi> — <bdi dir="ltr">Analyzers</bdi>):</strong> عند فهرسة أي حقل من نوع <code dir="ltr">text</code>، يمر بـ 3 مراحل:</li>
+<li><strong>Character Filters:</strong> تنظيف النص الخام (مثلاً <code dir="ltr">html_strip</code> لإزالة وسوم <bdi dir="ltr">HTML</bdi> أو تطبيع حروف).</li>
+<li><strong>Tokenizer:</strong> تقطيع النص إلى كلمات (<code dir="ltr">Tokens</code>) مثل <code dir="ltr">standard</code> أو <code dir="ltr">whitespace</code>.</li>
+<li><strong>Token Filters:</strong> تعديل الكلمات (<code dir="ltr">lowercase</code>, <code dir="ltr">stop</code> لحذف كلمات التوقف، <code dir="ltr">stemmer</code> للجذور، <code dir="ltr">arabic_normalization</code> لتوحيد <code dir="ltr">أ/إ/آ -&gt; ا</code> و <code dir="ltr">ة -&gt; ه</code>!).</li>
+<li><strong>خوارزمية الترتيب الافتراضية (<code dir="ltr">Okapi BM25</code>):</strong> تحسب درجة الصلة (<code dir="ltr">_score</code>) بناءً على 3 عوامل رياضية:</li>
+<li><strong>TF (Term Frequency):</strong> تكرار الكلمة داخل الوثيقة (بعائد متناقص — <bdi dir="ltr">Saturation</bdi> — فظهورها 50 مرة ليس أفضل بـ 25 ضعفاً من ظهورها مرتين!).</li>
+<li><strong>IDF (Inverse Document Frequency):</strong> ندرة الكلمة عبر كل الوثائق (كلمة نادرة مثل <code dir="ltr">"Deadlock"</code> وزنها أعلى بكثير من كلمة شائعة مثل <code dir="ltr">"Server"</code>!).</li>
+<li><strong>Field-Length Norm:</strong> تطابق الكلمة في حقل قصير (<code dir="ltr">Title</code> من 4 كلمات) يعطي <code dir="ltr">_score</code> أعلى بكثير من تطابقها في مقال من 3,000 كلمة!</li>
+</ul>
+<blockquote class="callout-warning">
+<p>⚠️ تنبيه:
+<strong><bdi dir="ltr">Common Misconceptions Corrected</bdi> (تصحيحات حرجة من وثائق <bdi dir="ltr">Elastic</bdi> الرسمية):</strong>
+1. <strong>خرافة "<bdi dir="ltr">Elasticsearch</bdi> هو قاعدة البيانات الأساسية (<bdi dir="ltr">Primary Source of Truth</bdi>)":</strong> خطأ معماري خطير! <bdi dir="ltr">Elasticsearch</bdi> محرك بحث وتحليل <strong>Near Real-Time (NRT)</strong> لا يدعم <bdi dir="ltr">ACID Multi-Document Transactions</bdi> ولا <bdi dir="ltr">Foreign Keys</bdi>! يجب دائماً الاحتفاظ بقاعدة بيانات أساسية (مثل <bdi dir="ltr">SQL Server</bdi>) كـ <strong>System of Record</strong>، ومزامنة البيانات إلى <bdi dir="ltr">Elasticsearch</bdi> للقراءة والبحث فقط بحيث يمكن إعادة بناء الـ <bdi dir="ltr">Index</bdi> بالكامل في أي وقت!
+2. <strong>خرافة "أزود عدد الـ <bdi dir="ltr">Primary Shards</bdi> لـ 50 لكل <bdi dir="ltr">Index</bdi> عشان يبقى أسرع":</strong> العكس تماماً (<strong>Oversharding Anti-Pattern</strong>)! كل <bdi dir="ltr">Shard</bdi> هو <bdi dir="ltr">Lucene Instance</bdi> يستهلك <bdi dir="ltr">JVM Heap RAM</bdi> و <bdi dir="ltr">File Descriptors</bdi>؛ والقاعدة الرسمية من <bdi dir="ltr">Elastic:</bdi> اجعل حجم كل <bdi dir="ltr">Shard</bdi> بين <strong><code dir="ltr">10 GB</code> و <code dir="ltr">50 GB</code></strong> (غالباً <code dir="ltr">1</code> <bdi dir="ltr">Primary Shard</bdi> فقط لأي <bdi dir="ltr">Index</bdi> أصغر من 30 <bdi dir="ltr">GB</bdi>!).</p>
+</blockquote>
+<hr/>
+<h2 dir="ltr" id="2-from-zero" style="text-align: right;">2. From Zero</h2>
+<p>تخيل إنك بتبني محرك بحث لـ <strong>أمازون</strong> فيه 20 مليون منتج:</p>
+<ul>
+<li><strong>SQL Server <code dir="ltr">LIKE</code>:</strong> كأنك بتقرأ الـ 20 مليون منتج من الأول للآخر مع كل بحث!</li>
+<li><strong>Elasticsearch:</strong></li>
+<li>قسّمت الـ 20 مليون منتج على <strong>4 أمناء مكتبة مستقلين (<code dir="ltr">4 Primary Shards</code>)</strong> وكل أمين ليه مساعد احتياطي في مبنى تاني (<code dir="ltr">Replica Shard</code>).</li>
+<li>كل أمين مكتبة عنده <strong>فهرس هجائي مقلوب (<code dir="ltr">Inverted Index</code>)</strong>، وقبل ما يكتب أي كلمة في الفهرس بيمررها على <strong>فلتر تنظيف (<code dir="ltr">Analyzer</code>)</strong>: يحوّلها لـ <bdi dir="ltr">lowercase</bdi>، يوحّد الهمزات العربية (<code dir="ltr">أحمد</code> = <code dir="ltr">احمد</code>)، ويرجّع الكلمة لجذرها!</li>
+<li>لما العميل يبحث، الأمناء الأربعة بيدوروا في نفس اللحظة بالتوازي، ويرتبوا النتائج بـ <strong>BM25</strong> (المنتج اللي فيه الكلمة النادرة في العنوان القصير يطلع رقم 1 فوراً!).</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="3-deep-dive" style="text-align: right;">3. Deep Dive</h2>
+<h3 dir="ltr" id="31-text-analysis-pipeline-near-real-time-nrt-refresh" style="text-align: right;">3.1 Text Analysis Pipeline &amp; Near Real-Time (NRT) Refresh</h3>
+<div class="mermaid-box"><div class="mermaid">flowchart LR
+    RAW["Raw Text:&lt;br/&gt;'&lt;b&gt;الأجهزة&lt;/b&gt; الذكية 2026!'"] --&gt; CF["1. Char Filter&lt;br/&gt;(html_strip)"]
+    CF --&gt; TOK["2. Tokenizer&lt;br/&gt;(standard)"]
+    TOK --&gt; TF["3. Token Filters&lt;br/&gt;(lowercase + arabic_normalization + arabic_stem)"]
+    TF --&gt; INV["Inverted Index&lt;br/&gt;(Lucene Segment in OS File Cache)"]</div></div>
+<p>كيف يكون <bdi dir="ltr">Elasticsearch</bdi> سريعاً جداً في الفهرسة والبحث معاً؟
+عندما تكتب وثيقة جديدة (<code dir="ltr">PUT /products/_doc/1</code>):</p>
+<ol>
+<li>تُكتب في الـ <strong>In-Memory Indexing Buffer</strong> + سجل أمان على الديسك (<strong>Translog</strong>).</li>
+<li>كل <strong>1 ثانية</strong> افتراضياً (<code dir="ltr">refresh_interval: 1s</code>)، يتم تحويل الـ <bdi dir="ltr">Buffer</bdi> إلى <strong>Lucene Segment</strong> جديد غير قابل للتعديل (<strong>Immutable</strong>) في ذاكرة نظام التشغيل (<strong>OS Page Cache</strong>) فيصبح قابلاً للبحث فوراً! لهذا يُسمى <bdi dir="ltr">Elasticsearch</bdi> <strong>Near Real-Time (NRT)</strong> (تأخير ~1 ثانية بين الكتابة وظهورها في البحث).</li>
+</ol>
+<h3 dir="ltr" id="32-testing-an-arabic-custom-analyzer-via-_analyze-api-elastic-official-syntax" style="text-align: right;">3.2 Testing an Arabic Custom Analyzer via <code dir="ltr">_analyze</code> API (Elastic Official Syntax)</h3>
+<div class="codehilite"><pre dir="ltr"><span></span><code dir="ltr"><span class="err">PUT</span><span class="w"> </span><span class="err">/produc</span><span class="kc">ts</span><span class="err">_v</span><span class="mi">1</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">"settings"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"number_of_shards"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"number_of_replicas"</span><span class="p">:</span><span class="w"> </span><span class="mi">1</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"analysis"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"analyzer"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">        </span><span class="nt">"custom_arabic_analyzer"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"custom"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"char_filter"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"html_strip"</span><span class="p">],</span>
+<span class="w">          </span><span class="nt">"tokenizer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"standard"</span><span class="p">,</span>
+<span class="w">          </span><span class="nt">"filter"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">            </span><span class="s2">"lowercase"</span><span class="p">,</span>
+<span class="w">            </span><span class="s2">"decimal_digit"</span><span class="p">,</span>
+<span class="w">            </span><span class="s2">"arabic_normalization"</span><span class="p">,</span>
+<span class="w">            </span><span class="s2">"arabic_stop"</span><span class="p">,</span>
+<span class="w">            </span><span class="s2">"arabic_stemmer"</span>
+<span class="w">          </span><span class="p">]</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"mappings"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"properties"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"text"</span><span class="p">,</span><span class="w"> </span><span class="nt">"analyzer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"custom_arabic_analyzer"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"sku"</span><span class="p">:</span><span class="w">   </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"keyword"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">      </span><span class="nt">"price"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"type"</span><span class="p">:</span><span class="w"> </span><span class="s2">"scaled_float"</span><span class="p">,</span><span class="w"> </span><span class="nt">"scaling_factor"</span><span class="p">:</span><span class="w"> </span><span class="mi">100</span><span class="w"> </span><span class="p">}</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>ولاختبار كيف يقطع الـ <bdi dir="ltr">Analyzer</bdi> أي جملة عربية قبل الفهرسة:</p>
+<div class="codehilite"><pre dir="ltr"><span></span><code dir="ltr"><span class="err">POST</span><span class="w"> </span><span class="err">/produc</span><span class="kc">ts</span><span class="err">_v</span><span class="mi">1</span><span class="err">/_a</span><span class="kc">nal</span><span class="err">yze</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">"analyzer"</span><span class="p">:</span><span class="w"> </span><span class="s2">"custom_arabic_analyzer"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"text"</span><span class="p">:</span><span class="w"> </span><span class="s2">"&lt;b&gt;أحدث&lt;/b&gt; الأجهزة الإلكترونية في القاهرة"</span>
+<span class="p">}</span>
+</code></pre></div>
+<hr/>
+<h2 dir="ltr" id="4-beyond-the-slides" style="text-align: right;">4. Beyond the Slides</h2>
+<ol>
+<li>
+<p><strong>لماذا الـ <bdi dir="ltr">Lucene Segments</bdi> غير قابلة للتعديل (<code dir="ltr">Immutable</code>)، وكيف يعمل <code dir="ltr">UPDATE</code> و <code dir="ltr">DELETE</code>؟</strong>
+   في <bdi dir="ltr">Lucene</bdi>، عند حذف وثيقة لا تُمسح من القرص فوراً؛ بل تُعلّم بعلامة <strong>Deleted</strong> في ملف <code dir="ltr">.del</code> (<bdi dir="ltr">Soft Delete</bdi>)! وعند تعديل وثيقة، يتم تعليم القديمة كمحذوفة وكتابة نسخة جديدة كاملة في <bdi dir="ltr">Segment</bdi> جديد! وتقوم عملية <strong>Segment Merge</strong> في الخلفية بدمج الـ <bdi dir="ltr">Segments</bdi> الصغيرة وتنظيف الوثائق المحذوفة فعلياً. لذلك الـ <strong><bdi dir="ltr">Bulk Updates</bdi> المتكررة كل ثانية</strong> مكلفة جداً في <bdi dir="ltr">Elasticsearch</bdi> مقارنة بـ <bdi dir="ltr">SQL Server</bdi>!</p>
+</li>
+<li>
+<p><strong>توزيع ذاكرة <bdi dir="ltr">RAM</bdi> في <bdi dir="ltr">Elasticsearch</bdi> (قاعدة الـ 50/50 الشهيرة):</strong>
+   لا تعطِ <bdi dir="ltr">Elasticsearch JVM Heap</bdi> أكثر من <strong>50% من <bdi dir="ltr">RAM</bdi> السيرفر</strong> (وبحد أقصى <code dir="ltr">~31 GB</code> للحفاظ على <bdi dir="ltr">Compressed OOPs</bdi> في <bdi dir="ltr">Java</bdi>)! النصف الآخر من <bdi dir="ltr">RAM</bdi> يذهب لـ <strong>OS File System Cache</strong> لتخزين ملفات <bdi dir="ltr">Lucene Segments</bdi> في الذاكرة — وهو السر الحقيقي وراء سرعة البحث الخارقة!</p>
+</li>
+</ol>
+<hr/>
+<h2 dir="ltr" id="5-comparisons" style="text-align: right;">5. Comparisons</h2>
+<h3 dir="ltr" id="51-text-field-vs-keyword-field-in-elasticsearch-mappings" style="text-align: right;">5.1 <code dir="ltr">text</code> Field vs <code dir="ltr">keyword</code> Field in Elasticsearch Mappings</h3>
+<table>
+<thead>
+<tr>
+<th>المعيار</th>
+<th><code dir="ltr">text</code> Field</th>
+<th><code dir="ltr">keyword</code> Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>يمر عبر <bdi dir="ltr">Analyzer</bdi>؟</strong></td>
+<td><strong>نعم</strong> (يتقطع لـ <bdi dir="ltr">Tokens + lowercase + stemming</bdi>)</td>
+<td><strong>لا</strong> (يُخزن كنص واحد حرفي كامل كما هو)</td>
+</tr>
+<tr>
+<td><strong>الاستخدام المثالي</strong></td>
+<td>البحث النصي الكامل (<code dir="ltr">match</code> على العنوان والوصف)</td>
+<td>الفلاتر الدقيقة (<code dir="ltr">term</code>), الترتيب (<code dir="ltr">sort</code>), التجميع (<code dir="ltr">aggregations</code>)</td>
+</tr>
+<tr>
+<td><strong>أمثلة حقول</strong></td>
+<td><code dir="ltr">title</code>, <code dir="ltr">description</code>, <code dir="ltr">articleBody</code></td>
+<td><code dir="ltr">sku</code>, <code dir="ltr">status</code>, <code dir="ltr">category</code>, <code dir="ltr">countryCode</code>, <code dir="ltr">email</code></td>
+</tr>
+<tr>
+<td><strong>بنية التخزين</strong></td>
+<td>Inverted Index</td>
+<td>Inverted Index + <strong>Doc Values</strong> (<bdi dir="ltr">Columnar</bdi> على الديسك للـ <bdi dir="ltr">Sort/Aggs</bdi>)</td>
+</tr>
+<tr>
+<td><strong>خطأ شائع</strong></td>
+<td>استخدامه في <code dir="ltr">sort</code> أو <code dir="ltr">terms</code> <bdi dir="ltr">aggregation</bdi> (ممنوع افتراضياً!)</td>
+<td>استخدامه في بحث بكلمة واحدة داخل جملة (لن يطابق!)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Decision Rule:</strong> أي حقل ستبحث <strong>داخل كلماته</strong> اجعله <strong><code dir="ltr">text</code></strong>؛ وأي حقل ستفلتر به بقيمة دقيقة أو ترتّب أو تجمع به (<bdi dir="ltr">Facets</bdi>) اجعله <strong><code dir="ltr">keyword</code></strong>؛ وإذا احتجت الاثنين معاً (مثل <code dir="ltr">brandName</code>) استخدم <strong>Multi-Fields</strong> (<code dir="ltr">"type": "text"</code> + فرع <code dir="ltr">"raw": { "type": "keyword" }</code>)!</p>
+<hr/>
+<h2 dir="ltr" id="6-definitions" style="text-align: right;">6. Definitions</h2>
+<ul>
+<li><strong>Primary / Replica Shard:</strong> وحدة التوزيع والتخزين المستقلة (<bdi dir="ltr">Apache Lucene Instance</bdi>) داخل <bdi dir="ltr">Elasticsearch Index.</bdi></li>
+<li><strong>Analyzer:</strong> خط أنابيب من <bdi dir="ltr">Char Filters + Tokenizer + Token Filters</bdi> يحوّل النص الخام إلى <bdi dir="ltr">Tokens</bdi> قابلة للفهرسة والبحث.</li>
+<li><strong>Okapi BM25:</strong> خوارزمية حساب درجة الصلة (<code dir="ltr">_score</code>) الافتراضية في <bdi dir="ltr">Elasticsearch</bdi> اعتماداً على <bdi dir="ltr">TF</bdi> و <bdi dir="ltr">IDF</bdi> و <bdi dir="ltr">Field Length.</bdi></li>
+<li><strong>Near Real-Time (NRT):</strong> خاصية تعني أن الوثيقة الجديدة تصبح قابلة للبحث بعد الـ <bdi dir="ltr">Refresh Interval</bdi> (افتراضياً 1 ثانية).</li>
+<li><strong>Doc Values:</strong> بنية تخزين عمودية (<bdi dir="ltr">Columnar</bdi>) على الديسك تُنشأ تلقائياً لحقول <code dir="ltr">keyword</code> والأرقام لتسريع الـ <bdi dir="ltr">Sorting</bdi> والـ <bdi dir="ltr">Aggregations</bdi> دون استهلاك <bdi dir="ltr">JVM Heap.</bdi></li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="7-real-world-usage" style="text-align: right;">7. Real-World Usage</h2>
+<p>في منصة <strong>تجارة إلكترونية عربية</strong> (مثل نون / أمازون مصر):</p>
+<ul>
+<li>تفعيل <code dir="ltr">arabic_normalization</code> داخل <bdi dir="ltr">Custom Analyzer</bdi> يحل أكبر صداع في البحث العربي: لو العميل كتب <code dir="ltr">"ايفون"</code> أو <code dir="ltr">"آيفون"</code> أو <code dir="ltr">"أيفون"</code>، أو كتب <code dir="ltr">"غساله"</code> بدل <code dir="ltr">"غسالة"</code>، جميعها تتحول لنفس الـ <bdi dir="ltr">Token</bdi> وتُرجع نفس المنتجات بدقة 100%!</li>
+<li>وضبط <code dir="ltr">number_of_shards: 1</code> و <code dir="ltr">number_of_replicas: 2</code> لكتالوج من 2 مليون منتج (~4 <bdi dir="ltr">GB</bdi>) يعطي سرعة استجابة <code dir="ltr">&lt; 15 ms</code> وتحمل سقوط سيرفرين معاً!</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="8-common-mistakes" style="text-align: right;">8. Common Mistakes</h2>
+<h3 id="mistake-1-dynamic-mapping-mappings"><bdi dir="ltr">Mistake 1:</bdi> الاعتماد على <bdi dir="ltr">Dynamic Mapping</bdi> الافتراضي في الإنتاج دون تعريف <code dir="ltr">mappings</code> صريحة</h3>
+<p><strong>BAD:</strong> ترك <bdi dir="ltr">Elasticsearch</bdi> يخمن أنواع الحقول تلقائياً -&gt; ينشئ لكل حقل نصي نوعين (<code dir="ltr">text</code> + <code dir="ltr">.keyword</code>) بلا داعٍ مما يضاعف مساحة الفهرس ويسبب <strong>Mapping Explosion</strong> لو أضفت مفاتيح ديناميكية عشوائية!<br/>
+<strong>GOOD:</strong> عرّف <strong>Explicit Mapping</strong> صريح لكل <bdi dir="ltr">Index</bdi>، واضبط <code dir="ltr">"dynamic": "strict"</code> (أو <code dir="ltr">"false"</code>) في الإنتاج لمنع تضخم الـ <bdi dir="ltr">Mapping</bdi>!</p>
+<h3 id="mistake-2-term-query-text-apple"><bdi dir="ltr">Mistake 2:</bdi> البحث بـ <code dir="ltr">term</code> <bdi dir="ltr">Query</bdi> على حقل <code dir="ltr">text</code> بحروف كبيرة (<code dir="ltr">"Apple"</code>)</h3>
+<p><strong>BAD:</strong> <code dir="ltr">{"term": {"title": "Apple"}}</code> -&gt; يرجّع <strong>0 نتائج</strong>! لأن <code dir="ltr">title</code> (<code dir="ltr">text</code>) تم تحويله بـ <code dir="ltr">lowercase</code> إلى <code dir="ltr">"apple"</code> داخل الـ <bdi dir="ltr">Inverted Index</bdi>، بينما <code dir="ltr">term</code> لا يحلّل كلمة البحث!<br/>
+<strong>GOOD:</strong> استخدم <strong><code dir="ltr">match</code></strong> لحقول <code dir="ltr">text</code>، واستخدم <strong><code dir="ltr">term</code></strong> فقط لحقول <code dir="ltr">keyword</code>!</p>
+<hr/>
+<h2 dir="ltr" id="9-best-practices" style="text-align: right;">9. Best Practices</h2>
+<ol>
+<li><strong>استخدم <bdi dir="ltr">Explicit Mappings</bdi></strong> واختر <code dir="ltr">text</code> للبحث و <code dir="ltr">keyword</code> للفلاتر/التجميع/الترتيب.</li>
+<li><strong>حافظ على حجم كل <bdi dir="ltr">Shard</bdi> بين <code dir="ltr">10 GB</code> و <code dir="ltr">50 GB</code></strong> وتجنب الـ <bdi dir="ltr">Oversharding.</bdi></li>
+<li><strong>لا تضع أكثر من 50% من <bdi dir="ltr">RAM</bdi> للـ <bdi dir="ltr">JVM Heap</bdi></strong> (وبحد أقصى <code dir="ltr">31 GB</code>)؛ اترك الباقي لـ <bdi dir="ltr">OS Page Cache.</bdi></li>
+<li><strong>أضف <code dir="ltr">number_of_replicas &gt;= 1</code></strong> دائماً في الإنتاج لضمان <bdi dir="ltr">High Availability</bdi> وتوزيع القراءات.</li>
+</ol>
+<hr/>
+<h2 dir="ltr" id="10-senior-insights" style="text-align: right;">10. Senior Insights</h2>
+<ul>
+<li><strong>استخدام <code dir="ltr">scaled_float</code> للأسعار بدلاً من <code dir="ltr">double</code>:</strong> في <bdi dir="ltr">Elasticsearch</bdi>، تخزين السعر كـ <code dir="ltr">scaled_float</code> مع <code dir="ltr">scaling_factor: 100</code> يخزّنه داخلياً كعدد صحيح (<code dir="ltr">long</code>) مما يمنع أخطاء الفاصلة العائمة (<code dir="ltr">0.1 + 0.2 != 0.3</code>) ويضغط المساحة على الديسك بمعدل أفضل بكثير!</li>
+<li><strong>تأثير <code dir="ltr">refresh_interval</code> على سرعة الـ <bdi dir="ltr">Bulk Indexing:</bdi></strong> عند تحميل 10 مليون منتج لأول مرة (<bdi dir="ltr">Initial Reindex</bdi>)، اضبط مؤقتاً <code dir="ltr">"refresh_interval": "-1"</code> و <code dir="ltr">"number_of_replicas": 0</code> فيتضاعف معدل الفهرسة بـ 5–10 أضعاف، وبعد الانتهاء أرجعهما إلى <code dir="ltr">"1s"</code> و <code dir="ltr">1</code>!</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="11-interview-questions" style="text-align: right;">11. Interview Questions</h2>
+<h3 id="q1-junior-text-keyword-elasticsearch"><bdi dir="ltr">Q1</bdi> (<bdi dir="ltr">Junior</bdi>): إيه الفرق بين حقل <code dir="ltr">text</code> وحقل <code dir="ltr">keyword</code> في <bdi dir="ltr">Elasticsearch</bdi>؟</h3>
+<p><strong>Model Answer:</strong>
+حقل <strong><code dir="ltr">text</code></strong> يمر عبر الـ <strong>Analyzer</strong> (يُقطّع إلى <bdi dir="ltr">Tokens</bdi> ويحوّل لـ <bdi dir="ltr">lowercase</bdi> ويطبق <bdi dir="ltr">Stemming</bdi>) ويُستخدم للبحث النصي الكامل (<code dir="ltr">match</code>). أما حقل <strong><code dir="ltr">keyword</code></strong> فلا يُحلّل بل يُخزن كقيمة حرفية كاملة مع <bdi dir="ltr">Doc Values</bdi>، ويُستخدم للتطابق التام (<code dir="ltr">term</code>), الفلاتر (<code dir="ltr">filter</code>), الترتيب (<code dir="ltr">sort</code>), والتجميع (<code dir="ltr">aggregations</code>).</p>
+<ul>
+<li><strong>Follow-up:</strong> ماذا لو احتجت البحث النصي والترتيب على نفس الحقل (مثل اسم الماركة)؟ (الإجابة: نستخدم <strong>Multi-Fields</strong>: <code dir="ltr">brand</code> كـ <code dir="ltr">text</code> و <code dir="ltr">brand.raw</code> كـ <code dir="ltr">keyword</code>).</li>
+<li><strong>Red Flag Answer:</strong> "<code dir="ltr">keyword</code> للبحث النصي السريع و <code dir="ltr">text</code> للفلاتر."</li>
+</ul>
+<h3 id="q2-mid-text-analysis-pipeline-bm25-_score"><bdi dir="ltr">Q2</bdi> (<bdi dir="ltr">Mid</bdi>): اشرح خطوات الـ <bdi dir="ltr">Text Analysis Pipeline</bdi>، وكيف يحسب <bdi dir="ltr">BM25</bdi> درجة <code dir="ltr">_score</code>؟</h3>
+<p><strong>Model Answer:</strong>
+يمر النص بـ 3 مراحل: <strong>Character Filters</strong> (تنظيف <bdi dir="ltr">HTML/</bdi>حروف) -&gt; <strong>Tokenizer</strong> (تقطيع لكلمات) -&gt; <strong>Token Filters</strong> (مثل <code dir="ltr">lowercase</code>, <code dir="ltr">stop</code>, <code dir="ltr">stemmer</code>, <code dir="ltr">arabic_normalization</code>). ثم تحسب <strong>BM25</strong> درجة <code dir="ltr">_score</code> من 3 عناصر: <strong>Term Frequency (TF)</strong> بتكرار متناقص العائد، <strong>Inverse Document Frequency (IDF)</strong> لإعطاء وزن أعلى للكلمات النادرة، و <strong>Field-Length Norm</strong> لتفضيل التطابق في الحقول الأقصر مثل العنوان.</p>
+<ul>
+<li><strong>Follow-up:</strong> لماذا يُسمى <bdi dir="ltr">Elasticsearch</bdi> محرك بحث <strong>Near Real-Time (NRT)</strong> وليس <bdi dir="ltr">Real-Time</bdi> فوري؟ (الإجابة: لأن الوثيقة الجديدة لا تصبح قابلة للبحث إلا بعد الـ <code dir="ltr">refresh_interval</code> الافتراضي البالغ 1 ثانية لتحويل الـ <bdi dir="ltr">Buffer</bdi> إلى <bdi dir="ltr">Lucene Segment</bdi>).</li>
+<li><strong>Red Flag Answer:</strong> "<bdi dir="ltr">BM25</bdi> مجرد عدّاد لعدد مرات تكرار الكلمة في الوثيقة."</li>
+</ul>
+<h3 id="q3-senior-oversharding-shard-jvm-heap-elasticsearch"><bdi dir="ltr">Q3</bdi> (<bdi dir="ltr">Senior</bdi>): ما هي مشكلة <bdi dir="ltr">Oversharding</bdi>، وما هي القاعدة العملية لحجم الـ <bdi dir="ltr">Shard</bdi> وتخصيص الذاكرة (<bdi dir="ltr">JVM Heap</bdi>) في إنتاج <bdi dir="ltr">Elasticsearch</bdi>؟</h3>
+<p><strong>Model Answer:</strong>
+كل <bdi dir="ltr">Shard</bdi> هو <strong>Apache Lucene Instance</strong> مستقل يستهلك <bdi dir="ltr">JVM Heap RAM</bdi> ومقابض ملفات ويزيد الـ <bdi dir="ltr">Coordination Overhead</bdi> عند البحث. إنشاء عشرات الـ <bdi dir="ltr">Shards</bdi> الصغيرة (مثلاً 50 <bdi dir="ltr">Shard</bdi> لحجم 500 <bdi dir="ltr">MB</bdi>) يدمر الأداء ويستنزف الذاكرة (<strong>Oversharding</strong>). القاعدة الرسمية من <bdi dir="ltr">Elastic:</bdi> حافظ على حجم كل <bdi dir="ltr">Shard</bdi> بين <strong><code dir="ltr">10 GB</code> و <code dir="ltr">50 GB</code></strong>، ولا تخصص للـ <bdi dir="ltr">JVM Heap</bdi> أكثر من <strong>50% من <bdi dir="ltr">RAM</bdi> السيرفر</strong> وبحد أقصى <strong><code dir="ltr">~31 GB</code></strong> (للحفاظ على <bdi dir="ltr">Compressed OOPs</bdi>)، مع ترك النصف الآخر للـ <bdi dir="ltr">OS Page Cache</bdi> الذي يسرّع قراءة <bdi dir="ltr">Lucene Segments.</bdi></p>
+<ul>
+<li><strong>Follow-up:</strong> هل يمكنك تغيير <code dir="ltr">number_of_shards</code> لـ <bdi dir="ltr">Index</bdi> موجود بالفعل؟ (الإجابة: لا، عدد الـ <bdi dir="ltr">Primary Shards</bdi> ثابت عند الإنشاء؛ لتغييره تحتاج <bdi dir="ltr">Reindex</bdi> إلى <bdi dir="ltr">Index</bdi> جديد مع <bdi dir="ltr">Alias Swap</bdi>، بينما <code dir="ltr">number_of_replicas</code> يمكن تغييره ديناميكياً في أي وقت!).</li>
+<li><strong>Red Flag Answer:</strong> "نقدر نغيّر عدد الـ <bdi dir="ltr">Primary Shards</bdi> في أي وقت من الإعدادات."</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="12-cheat-sheet" style="text-align: right;">12. Cheat Sheet</h2>
+<table>
+<thead>
+<tr>
+<th>المفهوم</th>
+<th>القاعدة السريعة</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>الوحدة الموزعة</strong></td>
+<td><code dir="ltr">Cluster</code> -&gt; <code dir="ltr">Nodes</code> -&gt; <code dir="ltr">Index</code> -&gt; <code dir="ltr">Primary &amp; Replica Shards</code> (كل <bdi dir="ltr">Shard</bdi> = <bdi dir="ltr">Lucene Instance</bdi>)</td>
+</tr>
+<tr>
+<td><strong>حجم <bdi dir="ltr">Shard</bdi> المثالي</strong></td>
+<td><strong><code dir="ltr">10 GB – 50 GB</code></strong> (تجنب <bdi dir="ltr">Oversharding</bdi>!)</td>
+</tr>
+<tr>
+<td><strong>قاعدة الذاكرة</strong></td>
+<td><bdi dir="ltr">JVM Heap</bdi> &lt;= 50% <bdi dir="ltr">RAM</bdi> وبحد أقصى <code dir="ltr">31 GB</code> (الباقي لـ <bdi dir="ltr">OS Page Cache</bdi>)</td>
+</tr>
+<tr>
+<td><strong>النص العربي</strong></td>
+<td>استخدم <code dir="ltr">arabic_normalization</code> + <code dir="ltr">arabic_stemmer</code> في <bdi dir="ltr">Custom Analyzer</bdi></td>
+</tr>
+<tr>
+<td><strong><code dir="ltr">text</code> vs <code dir="ltr">keyword</code></strong></td>
+<td><code dir="ltr">text</code> + <code dir="ltr">match</code> للبحث النصي · <code dir="ltr">keyword</code> + <code dir="ltr">term</code> للفلاتر والـ <bdi dir="ltr">Sort</bdi> والـ <bdi dir="ltr">Aggregations</bdi></td>
+</tr>
+</tbody>
+</table>
+  </main>
+  <script>
+(function() {
+  const saved = localStorage.getItem('sg-theme');
+  if (saved) document.documentElement.setAttribute('data-theme', saved);
+  const btn = document.getElementById('themeToggle');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', cur);
+      localStorage.setItem('sg-theme', cur);
+    });
+  }
+})();
+</script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });
+    }
+  </script>
+</body>
+</html>

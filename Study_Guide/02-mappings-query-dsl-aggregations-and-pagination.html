@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Unit 02: Query DSL (`bool`, `must`, `filter`, `should`), Fuzzy Search, Aggregations &amp; `search_after` Pagination</title>
+  <style>
+@import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg: #f8fafc;
+  --surface: #ffffff;
+  --surface-alt: #f1f5f9;
+  --text: #0f172a;
+  --muted: #475569;
+  --border: #e2e8f0;
+  --primary: #1d4ed8;
+  --primary-soft: #dbeafe;
+  --accent: #0f766e;
+  --code-bg: #0f172a;
+  --code-text: #e2e8f0;
+  --inline-code-bg: #e2e8f0;
+  --inline-code-text: #0f172a;
+  --warn-bg: #fef3c7;
+  --warn-border: #d97706;
+  --tip-bg: #dcfce7;
+  --tip-border: #16a34a;
+  --note-bg: #e0f2fe;
+  --note-border: #0284c7;
+  --imp-bg: #f3e8ff;
+  --imp-border: #7c3aed;
+}
+
+[data-theme="dark"] {
+  --bg: #0b1120;
+  --surface: #111827;
+  --surface-alt: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --border: #334155;
+  --primary: #60a5fa;
+  --primary-soft: #1e3a8a;
+  --accent: #2dd4bf;
+  --code-bg: #020617;
+  --code-text: #e2e8f0;
+  --inline-code-bg: #1e293b;
+  --inline-code-text: #93c5fd;
+  --warn-bg: #451a03;
+  --warn-border: #f59e0b;
+  --tip-bg: #052e16;
+  --tip-border: #22c55e;
+  --note-bg: #082f49;
+  --note-border: #38bdf8;
+  --imp-bg: #2e1065;
+  --imp-border: #a78bfa;
+}
+
+* { box-sizing: border-box; }
+html { font-size: 16px; scroll-behavior: smooth; }
+body {
+  margin: 0;
+  font-family: 'Cairo', 'Segoe UI', Tahoma, Arial, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 2.05;
+  direction: rtl;
+  text-align: right;
+  word-spacing: 0.03em;
+}
+
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  padding: 0.7rem 1.5rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.topbar a { color: var(--primary); text-decoration: none; font-weight: 700; }
+.topbar-nav { display: flex; gap: 1rem; flex-wrap: wrap; align-items: center; }
+.theme-btn {
+  background: var(--surface-alt);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.35rem 0.85rem;
+  cursor: pointer;
+  font-family: inherit;
+  font-weight: 600;
+}
+
+.container {
+  max-width: 980px;
+  margin: 1.5rem auto 3rem;
+  padding: 2rem 2.25rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.05);
+}
+
+h1, h2, h3, h4 {
+  color: var(--text);
+  font-weight: 800;
+  line-height: 1.4;
+  break-after: avoid;
+  page-break-after: avoid;
+}
+h1 {
+  font-size: 1.9rem;
+  border-bottom: 3px solid var(--primary);
+  padding-bottom: 0.6rem;
+  margin: 0 0 1.2rem 0;
+}
+h2 {
+  font-size: 1.4rem;
+  margin: 2.2rem 0 0.9rem 0;
+  padding-right: 0.75rem;
+  border-right: 4px solid var(--primary);
+}
+h3 { font-size: 1.12rem; margin: 1.6rem 0 0.7rem 0; color: var(--primary); }
+
+p { margin: 0.9rem 0; }
+ul, ol { padding-right: 1.6rem; margin: 0.8rem 0 1rem 0; }
+li { margin: 0.55rem 0; line-height: 1.95; }
+
+a { color: var(--primary); }
+bdi { unicode-bidi: isolate; }
+
+code {
+  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+  font-size: 0.84em;
+  background: var(--inline-code-bg);
+  color: var(--inline-code-text);
+  padding: 0.06rem 0.38rem;
+  margin: 0 0.16rem;
+  border-radius: 5px;
+  direction: ltr;
+  unicode-bidi: isolate;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+pre, .codehilite {
+  direction: ltr !important;
+  text-align: left !important;
+  background: var(--code-bg);
+  color: var(--code-text);
+  border-radius: 10px;
+  padding: 0.95rem 1.2rem;
+  overflow-x: auto;
+  margin: 1.2rem 0;
+  border: 1px solid #1e293b;
+  break-inside: avoid;
+  page-break-inside: avoid;
+}
+pre code, .codehilite code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+/* Pygments Highlighting (One-Dark inspired) */
+.codehilite .k, .codehilite .kd, .codehilite .kn, .codehilite .kr { color: #c084fc; font-weight: 600; }
+.codehilite .s, .codehilite .s1, .codehilite .s2 { color: #86efac; }
+.codehilite .c, .codehilite .c1, .codehilite .cm { color: #94a3b8; font-style: italic; }
+.codehilite .mi, .codehilite .mf, .codehilite .m { color: #fbbf24; }
+.codehilite .nf, .codehilite .nb { color: #38bdf8; }
+.codehilite .o { color: #f472b6; }
+.codehilite .nv { color: #fdba74; }
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.2rem 0;
+  font-size: 0.93rem;
+  break-inside: avoid;
+}
+th, td {
+  border: 1px solid var(--border);
+  padding: 0.65rem 0.85rem;
+  vertical-align: top;
+}
+th {
+  background: var(--surface-alt);
+  font-weight: 700;
+  color: var(--text);
+}
+tr:nth-child(even) td { background: rgba(148, 163, 184, 0.06); }
+
+blockquote {
+  margin: 1rem 0;
+  padding: 0.9rem 1.2rem;
+  border-right: 4px solid var(--note-border);
+  background: var(--note-bg);
+  border-radius: 8px;
+  break-inside: avoid;
+}
+blockquote.callout-warning { border-right-color: var(--warn-border); background: var(--warn-bg); }
+blockquote.callout-tip { border-right-color: var(--tip-border); background: var(--tip-bg); }
+blockquote.callout-important { border-right-color: var(--imp-border); background: var(--imp-bg); }
+
+details {
+  margin: 1rem 0;
+  padding: 0.8rem 1.1rem;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  break-inside: avoid;
+}
+summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--primary);
+}
+
+.toc-box {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 0.9rem 1.25rem;
+  margin-bottom: 1.5rem;
+  break-inside: avoid;
+}
+.toc-box h3 { margin: 0 0 0.5rem 0; font-size: 1.05rem; }
+.toc-box ul {
+  margin: 0;
+  padding-right: 1.2rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.25rem 1.5rem;
+  list-style-type: disc;
+}
+.toc-box ul ul { display: none; }
+.toc-box li { margin: 0.15rem 0; font-size: 0.92rem; }
+
+.mermaid-box {
+  direction: ltr;
+  text-align: center;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 1rem;
+  margin: 1.2rem 0;
+  break-inside: avoid;
+}
+.mermaid-fallback {
+  direction: ltr;
+  text-align: left;
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.82rem;
+  white-space: pre-wrap;
+}
+
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1rem;
+  margin: 1.5rem 0;
+}
+.card {
+  display: block;
+  text-decoration: none;
+  color: inherit;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.1rem 1.25rem;
+  transition: transform 0.15s, border-color 0.15s;
+}
+.card:hover { transform: translateY(-2px); border-color: var(--primary); }
+.card-title { font-weight: 800; color: var(--primary); font-size: 1.05rem; margin-bottom: 0.3rem; }
+.card-meta { font-size: 0.85rem; color: var(--muted); }
+
+@media print {
+  @page { size: A4; margin: 16mm 14mm; }
+  body { background: #fff !important; color: #000 !important; font-size: 10.5pt; line-height: 1.95; }
+  p { margin: 0.75rem 0; }
+  li { margin: 0.45rem 0; line-height: 1.9; }
+  code { font-size: 0.82em; padding: 0.04rem 0.32rem; margin: 0 0.14rem; }
+  .topbar, .theme-btn { display: none !important; }
+  .container { max-width: 100%; margin: 0; padding: 0; border: none; box-shadow: none; }
+  pre, .codehilite {
+    background: #f8fafc !important;
+    color: #0f172a !important;
+    border: 1px solid #cbd5e1 !important;
+    padding: 0.75rem 0.95rem !important;
+    margin: 1rem 0 !important;
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  .mermaid-box { break-inside: avoid; padding: 0.6rem; }
+  .mermaid-box svg { max-width: 100% !important; max-height: 220mm !important; height: auto !important; }
+  .codehilite .k, .codehilite .kd, .codehilite .kn, .codehilite .kr { color: #6d28d9 !important; }
+  .codehilite .s, .codehilite .s1, .codehilite .s2 { color: #15803d !important; }
+  .codehilite .c, .codehilite .c1, .codehilite .cm { color: #64748b !important; }
+  .codehilite .nf, .codehilite .nb { color: #0369a1 !important; }
+  .codehilite .mi, .codehilite .mf, .codehilite .m { color: #b45309 !important; }
+  details { border: 1px solid #cbd5e1; break-inside: auto !important; }
+  details[open] > summary { margin-bottom: 0.4rem; }
+}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <nav class="topbar-nav">
+      <a href="00-index.html">🏠 الرئيسية</a>
+      <a href="practice.html">🧪 التدريبات (Practice)</a><a href="resources.html">📚 المصادر (Resources)</a>
+    </nav>
+    <button id="themeToggle" class="theme-btn" type="button">🌓 تبديل المظهر</button>
+  </header>
+  <main class="container">
+    <div class="toc-box"><h3>فهرس المحتويات (Table of Contents)</h3><div class="toc">
+<ul>
+<li><a dir="ltr" href="#1-slide-recap" style="display:inline-block;">1. Slide Recap</a></li>
+<li><a dir="ltr" href="#2-from-zero" style="display:inline-block;">2. From Zero</a></li>
+<li><a dir="ltr" href="#3-deep-dive" style="display:inline-block;">3. Deep Dive</a></li>
+<li><a dir="ltr" href="#4-beyond-the-slides" style="display:inline-block;">4. Beyond the Slides</a></li>
+<li><a dir="ltr" href="#5-comparisons" style="display:inline-block;">5. Comparisons</a></li>
+<li><a dir="ltr" href="#6-definitions" style="display:inline-block;">6. Definitions</a></li>
+<li><a dir="ltr" href="#7-real-world-usage" style="display:inline-block;">7. Real-World Usage</a></li>
+<li><a dir="ltr" href="#8-common-mistakes" style="display:inline-block;">8. Common Mistakes</a></li>
+<li><a dir="ltr" href="#9-best-practices" style="display:inline-block;">9. Best Practices</a></li>
+<li><a dir="ltr" href="#10-senior-insights" style="display:inline-block;">10. Senior Insights</a></li>
+<li><a dir="ltr" href="#11-interview-questions" style="display:inline-block;">11. Interview Questions</a></li>
+<li><a dir="ltr" href="#12-cheat-sheet" style="display:inline-block;">12. Cheat Sheet</a></li>
+</ul>
+</div>
+</div>
+    <h1 id="unit-02-query-dsl-bool-must-filter-should-fuzzy-search-aggregations-search_after-pagination">Unit 02: Query DSL (<code dir="ltr">bool</code>, <code dir="ltr">must</code>, <code dir="ltr">filter</code>, <code dir="ltr">should</code>), Fuzzy Search, Aggregations &amp; <code dir="ltr">search_after</code> Pagination</h1>
+<blockquote>
+<p><strong>Official Source Basis:</strong> Elastic Official Documentation — <em>Boolean query</em> &amp; <em>Paginate search results</em><br/>
+<strong>Target Engine:</strong> Elasticsearch 8.x / 9.x</p>
+</blockquote>
+<hr/>
+<h2 dir="ltr" id="1-slide-recap" style="text-align: right;">1. Slide Recap</h2>
+<p>استناداً إلى وثائق <strong>Elastic</strong> الرسمية، القوة الحقيقية لـ <bdi dir="ltr">Elasticsearch</bdi> تظهر في لغة الاستعلام <strong>Query DSL (JSON)</strong> التي تميز بصرامة بين سياقين مختلفين تماماً في الأداء:</p>
+<ol>
+<li><strong>Query Context (<code dir="ltr">must</code>, <code dir="ltr">should</code>):</strong> يسأل: <strong>"إلى أي مدى تطابق هذه الوثيقة البحث؟"</strong> -&gt; يحسب درجة الصلة <strong><code dir="ltr">_score</code> (BM25)</strong> ولا يُخزّن في <bdi dir="ltr">Filter Cache</bdi>!</li>
+<li><strong>Filter Context (<code dir="ltr">filter</code>, <code dir="ltr">must_not</code>):</strong> يسأل: <strong>"هل تطابق الوثيقة الشرط (نعم/لا) فقط؟"</strong> -&gt; <strong>لا يحسب <code dir="ltr">_score</code></strong> (أسرع بكثير!) و <strong>يُخزّن تلقائياً في <bdi dir="ltr">Bitset Filter Cache</bdi></strong> في الذاكرة!</li>
+<li><strong>جملة <code dir="ltr">bool</code> المركّبة (العمود الفقري لكل استعلام إنتاج):</strong></li>
+<li><strong><code dir="ltr">must</code>:</strong> يجب أن تطابق + تساهم في <code dir="ltr">_score</code> (مثل <code dir="ltr">match</code> على اسم المنتج).</li>
+<li><strong><code dir="ltr">filter</code>:</strong> يجب أن تطابق + <strong>بدون <code dir="ltr">_score</code> + Cached</strong> (مثل <code dir="ltr">term</code> على <code dir="ltr">status: "active"</code> و <code dir="ltr">range</code> على <code dir="ltr">price &lt;= 1500</code>!).</li>
+<li><strong><code dir="ltr">should</code>:</strong> اختياري يرفع <code dir="ltr">_score</code> عند التطابق (<bdi dir="ltr">Boosting</bdi>)، ويصبح إلزامياً إذا لم يوجد <code dir="ltr">must</code> (عبر <code dir="ltr">minimum_should_match</code>).</li>
+<li><strong><code dir="ltr">must_not</code>:</strong> يجب ألا تطابق (<bdi dir="ltr">Filter Context</bdi> بدون <code dir="ltr">_score</code>).</li>
+<li><strong>البحث المتسامح مع الأخطاء الإملائية (<code dir="ltr">fuzziness: "AUTO"</code>):</strong> يستخدم خوارزمية <strong>Damerau-Levenshtein Edit Distance</strong> (تسمح بـ 1–2 خطأ إملائي: <code dir="ltr">"laptob"</code> يجد <code dir="ltr">"laptop"</code>!).</li>
+<li><strong>التجميعات السريعة (<code dir="ltr">Aggregations</code> / Faceted Search):</strong> تحسب أعداد الفلاتر الجانبية (مثل "<bdi dir="ltr">Dell: 45</bdi>, <bdi dir="ltr">HP: 32</bdi>, <bdi dir="ltr">Lenovo: 19</bdi>" + متوسط السعر) <strong>في نفس الاستعلام الواحد</strong> خلال مللي ثوانٍ!</li>
+<li><strong>الترقيم العميق (<code dir="ltr">Pagination</code>):</strong></li>
+<li><code dir="ltr">from + size</code>: مناسب لأول ~100 صفحة فقط (بحد افتراضي <code dir="ltr">index.max_result_window = 10,000</code> لأن كل <bdi dir="ltr">Shard</bdi> يضطر لفرز <code dir="ltr">from + size</code> صف!).</li>
+<li><strong><code dir="ltr">search_after</code> + <code dir="ltr">Point in Time (PIT)</code>:</strong> المعيار الرسمي للـ <bdi dir="ltr">Infinite Scroll</bdi> والـ <bdi dir="ltr">Deep Pagination</bdi> بكفاءة <code dir="ltr">O(1)</code> عبر تمرير قيم الترتيب لآخر وثيقة كـ <bdi dir="ltr">Cursor</bdi>!</li>
+</ol>
+<blockquote class="callout-warning">
+<p>⚠️ تنبيه:
+<strong><bdi dir="ltr">Common Misconceptions Corrected</bdi> (تصحيحات حرجة من وثائق <bdi dir="ltr">Elastic</bdi>):</strong>
+1. <strong>وضع الفلاتر الدقيقة (<code dir="ltr">price</code>, <code dir="ltr">category</code>, <code dir="ltr">isActive</code>) داخل <code dir="ltr">must</code> بدل <code dir="ltr">filter</code>:</strong> خطأ أداء شائع جداً! وضعها في <code dir="ltr">must</code> يجبر <bdi dir="ltr">Elasticsearch</bdi> على حساب <bdi dir="ltr">BM25</bdi> <code dir="ltr">_score</code> لها بلا فائدة ويحرمك من <strong>Bitset Filter Cache</strong>! ضع دائماً كل الفلاتر الثابتة (<code dir="ltr">term</code>, <code dir="ltr">range</code>, <code dir="ltr">exists</code>) داخل <strong><code dir="ltr">filter</code></strong>!
+2. <strong>رفع <code dir="ltr">index.max_result_window</code> إلى <code dir="ltr">1,000,000</code> لحل خطأ <bdi dir="ltr">Deep Pagination:</bdi></strong> كارثة ذاكرة (<bdi dir="ltr">OutOfMemoryError</bdi> على الـ <bdi dir="ltr">Coordinating Node</bdi>)! الحل الرسمي دائماً هو <strong><code dir="ltr">search_after</code> مع <bdi dir="ltr">Point-in-Time</bdi> (<bdi dir="ltr">PIT</bdi>)</strong>!</p>
+</blockquote>
+<hr/>
+<h2 dir="ltr" id="2-from-zero" style="text-align: right;">2. From Zero</h2>
+<p>تخيل إنك بتبحث في <strong>موقع حجز فنادق</strong>:</p>
+<ul>
+<li><strong><code dir="ltr">filter</code> (نعم/لا سريع):</strong> "في مدينة القاهرة (<code dir="ltr">term</code>)، السعر أقل من 2000 جنيه (<code dir="ltr">range</code>)، متاح فيه غرف (<code dir="ltr">term</code>)". مش محتاج تقييم؛ أي فندق ما بيحققش الشروط دي بيستبعد فوراً بـ <strong>Filter Cache</strong>!</li>
+<li><strong><code dir="ltr">must</code> (بحث وتقييم):</strong> "فندق قريب من النيل وإفطار مجاني (<code dir="ltr">match</code> + <code dir="ltr">fuzziness: AUTO</code>)" -&gt; يرتب الفنادق المقبولة حسب مدى التطابق (<code dir="ltr">_score</code>).</li>
+<li><strong><code dir="ltr">should</code> (بونص إضافي):</strong> "لو فيه حمام سباحة ارفع ترتيبه شوية فوق (<code dir="ltr">boost: 2.0</code>)!".</li>
+<li><strong><code dir="ltr">aggs</code> (الشريط الجانبي):</strong> في نفس اللحظة بيطلعلك على الجنب: "5 نجوم (12)، 4 نجوم (34)، 3 نجوم (18)"!</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="3-deep-dive" style="text-align: right;">3. Deep Dive</h2>
+<h3 dir="ltr" id="31-production-e-commerce-search-query-bool-fuzziness-filter-cache-faceted-aggregations-highlighting" style="text-align: right;">3.1 Production E-Commerce Search Query (Bool + Fuzziness + Filter Cache + Faceted Aggregations + Highlighting)</h3>
+<div class="codehilite"><pre dir="ltr"><span></span><code dir="ltr"><span class="err">POST</span><span class="w"> </span><span class="err">/produc</span><span class="kc">ts</span><span class="err">_alias/_search</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">"size"</span><span class="p">:</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"query"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"bool"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"must"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span>
+<span class="w">          </span><span class="nt">"multi_match"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">            </span><span class="nt">"query"</span><span class="p">:</span><span class="w"> </span><span class="s2">"laptob gaming"</span><span class="p">,</span>
+<span class="w">            </span><span class="nt">"fields"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="s2">"title^3"</span><span class="p">,</span><span class="w"> </span><span class="s2">"description"</span><span class="p">],</span>
+<span class="w">            </span><span class="nt">"fuzziness"</span><span class="p">:</span><span class="w"> </span><span class="s2">"AUTO"</span>
+<span class="w">          </span><span class="p">}</span>
+<span class="w">        </span><span class="p">}</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"filter"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"term"</span><span class="p">:</span><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"electronics"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"term"</span><span class="p">:</span><span class="w">  </span><span class="p">{</span><span class="w"> </span><span class="nt">"inStock"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"range"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"price"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"gte"</span><span class="p">:</span><span class="w"> </span><span class="mi">500</span><span class="p">,</span><span class="w"> </span><span class="nt">"lte"</span><span class="p">:</span><span class="w"> </span><span class="mi">2500</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"should"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"term"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"isFeatured"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"value"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span><span class="w"> </span><span class="nt">"boost"</span><span class="p">:</span><span class="w"> </span><span class="mf">2.0</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">      </span><span class="p">],</span>
+<span class="w">      </span><span class="nt">"must_not"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">        </span><span class="p">{</span><span class="w"> </span><span class="nt">"term"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"status"</span><span class="p">:</span><span class="w"> </span><span class="s2">"discontinued"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">      </span><span class="p">]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"highlight"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"fields"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="p">{},</span><span class="w"> </span><span class="nt">"description"</span><span class="p">:</span><span class="w"> </span><span class="p">{}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"aggs"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"brands"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"terms"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"brand.keyword"</span><span class="p">,</span><span class="w"> </span><span class="nt">"size"</span><span class="p">:</span><span class="w"> </span><span class="mi">10</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">"avg_price"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"avg"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"field"</span><span class="p">:</span><span class="w"> </span><span class="s2">"price"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>لاحظ <code dir="ltr">"title^3"</code> (<bdi dir="ltr">Field Boosting:</bdi> تطابق الكلمة في العنوان له 3 أضعاف وزن الوصف!)، و <code dir="ltr">fuzziness: "AUTO"</code> (يصحح <code dir="ltr">"laptob"</code> إلى <code dir="ltr">"laptop"</code> تلقائياً!).</p>
+<h3 dir="ltr" id="32-deep-pagination-with-search_after-tie-breaker-_shard_doc-id" style="text-align: right;">3.2 Deep Pagination with <code dir="ltr">search_after</code> + Tie-Breaker (<code dir="ltr">_shard_doc</code> / <code dir="ltr">id</code>)</h3>
+<div class="codehilite"><pre dir="ltr"><span></span><code dir="ltr"><span class="err">POST</span><span class="w"> </span><span class="err">/produc</span><span class="kc">ts</span><span class="err">_alias/_search</span>
+<span class="p">{</span>
+<span class="w">  </span><span class="nt">"size"</span><span class="p">:</span><span class="w"> </span><span class="mi">20</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"query"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"bool"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">"filter"</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="w"> </span><span class="nt">"term"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"category"</span><span class="p">:</span><span class="w"> </span><span class="s2">"electronics"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}]</span>
+<span class="w">    </span><span class="p">}</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"sort"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"price"</span><span class="p">:</span><span class="w"> </span><span class="s2">"asc"</span><span class="w"> </span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="w"> </span><span class="nt">"productId"</span><span class="p">:</span><span class="w"> </span><span class="s2">"asc"</span><span class="w"> </span><span class="p">}</span>
+<span class="w">  </span><span class="p">],</span>
+<span class="w">  </span><span class="nt">"search_after"</span><span class="p">:</span><span class="w"> </span><span class="p">[</span><span class="mf">1199.99</span><span class="p">,</span><span class="w"> </span><span class="s2">"prod-88412"</span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+<p>وجود <bdi dir="ltr">Tie-Breaker</bdi> فريد (<code dir="ltr">productId</code> أو <code dir="ltr">_shard_doc</code> مع <bdi dir="ltr">PIT</bdi>) إلزامي لمنع ضياع أو تكرار منتجات لها نفس السعر!</p>
+<hr/>
+<h2 dir="ltr" id="4-beyond-the-slides" style="text-align: right;">4. Beyond the Slides</h2>
+<ol>
+<li>
+<p><strong>الفرق بين <code dir="ltr">post_filter</code> و <code dir="ltr">query.bool.filter</code> في <bdi dir="ltr">Faceted Search</bdi> (أمازون ستايل!):</strong>
+   تخيل أن المستخدم اختار ماركة <code dir="ltr">"Dell"</code> من الفلاتر الجانبية؛ لو وضعت <code dir="ltr">"brand": "Dell"</code> داخل <code dir="ltr">query.bool.filter</code>، فإن الـ <code dir="ltr">aggs</code> للعلامات التجارية ستعرض <code dir="ltr">"Dell"</code> فقط وتختفي <code dir="ltr">"HP"</code> و <code dir="ltr">"Lenovo"</code> من القائمة الجانبية! أما وضع فلتر الماركة داخل <strong><code dir="ltr">post_filter</code></strong> فيفلتر <strong>النتائج المعروضة فقط</strong> بينما تبقى الـ <code dir="ltr">aggs</code> تعرض كل الماركات المتاحة في الفئة ليتمكن المستخدم من التبديل بينها!</p>
+</li>
+<li>
+<p><strong>لماذا <code dir="ltr">Point in Time (PIT)</code> مهم مع <code dir="ltr">search_after</code>؟</strong>
+   أثناء تصفح المستخدم للصفحات، قد تتحدث أسعار المنتجات فتتحرك الوثائق بين الصفحات! فتح <strong>PIT (<code dir="ltr">POST /products/_pit?keep_alive=2m</code>)</strong> يجمّد لقطة ثابتة (<bdi dir="ltr">Snapshot</bdi>) من الـ <bdi dir="ltr">Index</bdi> أثناء التصفح لمنع التكرار أو تفويت العناصر!</p>
+</li>
+</ol>
+<hr/>
+<h2 dir="ltr" id="5-comparisons" style="text-align: right;">5. Comparisons</h2>
+<h3 dir="ltr" id="51-must-vs-filter-vs-should-vs-must_not-in-bool-query" style="text-align: right;">5.1 <code dir="ltr">must</code> vs <code dir="ltr">filter</code> vs <code dir="ltr">should</code> vs <code dir="ltr">must_not</code> in <code dir="ltr">bool</code> Query</h3>
+<table>
+<thead>
+<tr>
+<th>البند</th>
+<th>هل التطابق إلزامي؟</th>
+<th>يؤثر على <code dir="ltr">_score</code>؟</th>
+<th>يُخزّن في <bdi dir="ltr">Filter Cache</bdi>؟</th>
+<th>أمثلة استخدام مثالية</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code dir="ltr">must</code></strong></td>
+<td><strong>نعم</strong></td>
+<td><strong>نعم (<bdi dir="ltr">Query Context</bdi>)</strong></td>
+<td>لا</td>
+<td><code dir="ltr">match</code>, <code dir="ltr">multi_match</code> للبحث النصي</td>
+</tr>
+<tr>
+<td><strong><code dir="ltr">filter</code></strong></td>
+<td><strong>نعم</strong></td>
+<td><strong>لا (<bdi dir="ltr">Filter Context</bdi>)</strong></td>
+<td><strong>نعم (سريع جداً!)</strong></td>
+<td><code dir="ltr">term</code> (<code dir="ltr">status</code>, <code dir="ltr">category</code>), <code dir="ltr">range</code> (<code dir="ltr">price</code>, <code dir="ltr">date</code>)</td>
+</tr>
+<tr>
+<td><strong><code dir="ltr">should</code></strong></td>
+<td>لا (إلا بدون <code dir="ltr">must</code>)</td>
+<td><strong>نعم (يرفع <code dir="ltr">_score</code>)</strong></td>
+<td>لا</td>
+<td>تفضيل المنتجات المميزة (<code dir="ltr">isFeatured</code>) أو القريبة</td>
+</tr>
+<tr>
+<td><strong><code dir="ltr">must_not</code></strong></td>
+<td><strong>نعم (نفي)</strong></td>
+<td><strong>لا (<bdi dir="ltr">Filter Context</bdi>)</strong></td>
+<td><strong>نعم</strong></td>
+<td>استبعاد المحذوف أو الموقوف (<code dir="ltr">discontinued</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Decision Rule:</strong> القاعدة الذهبية للـ <bdi dir="ltr">Query DSL:</bdi> <strong>كل شرط <bdi dir="ltr">Exact / Range / Boolean</bdi> يوضع في <code dir="ltr">filter</code> أو <code dir="ltr">must_not</code>؛ ولا يوضع في <code dir="ltr">must</code> أو <code dir="ltr">should</code> إلا شروط البحث النصي والترجيح التي تحتاج <code dir="ltr">_score</code> فعلاً!</strong></p>
+<hr/>
+<h2 dir="ltr" id="6-definitions" style="text-align: right;">6. Definitions</h2>
+<ul>
+<li><strong>Query Context vs Filter Context:</strong> التمييز بين الاستعلامات التي تحسب درجة الصلة (<code dir="ltr">_score</code>) والاستعلامات الثنائية (نعم/لا) السريعة القابلة للتخزين في الـ <bdi dir="ltr">Filter Cache.</bdi></li>
+<li><strong>Fuzziness (Damerau-Levenshtein):</strong> التسامح مع الأخطاء الإملائية (حذف، إضافة، استبدال، أو قلب حرفين) عبر تحديد <bdi dir="ltr">Edit Distance.</bdi></li>
+<li><strong>Aggregations (<code dir="ltr">aggs</code>):</strong> محرك تجميع وتحليل فوري يحسب الـ <bdi dir="ltr">Buckets</bdi> (مثل أعداد كل ماركة) والـ <bdi dir="ltr">Metrics</bdi> (<code dir="ltr">avg</code>, <code dir="ltr">min</code>, <code dir="ltr">max</code>) بالتوازي مع البحث.</li>
+<li><strong><code dir="ltr">search_after</code>:</strong> آلية <bdi dir="ltr">Cursor-Based Pagination</bdi> تستخدم قيم الترتيب لآخر نتيجة لجلب الصفحة التالية دون تحميل الصفحات السابقة.</li>
+<li><strong>Point in Time (PIT):</strong> لقطة مؤقتة خفيفة للـ <bdi dir="ltr">Index</bdi> تضمن ثبات الترتيب أثناء التنقل بـ <code dir="ltr">search_after</code>.</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="7-real-world-usage" style="text-align: right;">7. Real-World Usage</h2>
+<p>في صفحة بحث منتجات متجر إلكتروني تستقبل 3,000 طلب بحث/ثانية:</p>
+<ul>
+<li>استخدام <code dir="ltr">filter</code> لـ <code dir="ltr">category</code> و <code dir="ltr">inStock</code> و <code dir="ltr">price</code> يجعل 90% من الفلترة تُجاب من <strong>Bitset Filter Cache</strong> في أقل من 1<bdi dir="ltr">ms.</bdi></li>
+<li><code dir="ltr">multi_match</code> مع <code dir="ltr">fields: ["title^3", "sku^5", "description"]</code> و <code dir="ltr">fuzziness: "AUTO"</code> يضمن أن البحث بكود المنتج أو عنوانه مع خطأ إملائي يظهر في النتيجة رقم 1 دائماً!</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="8-common-mistakes" style="text-align: right;">8. Common Mistakes</h2>
+<h3 id="mistake-1-wildcard-laptop-match-edge_ngram"><bdi dir="ltr">Mistake 1:</bdi> استخدام <code dir="ltr">wildcard</code> بـ <code dir="ltr">*</code> في البداية (<code dir="ltr">"*laptop*"</code>) بدلاً من <code dir="ltr">match</code> أو <code dir="ltr">edge_ngram</code></h3>
+<p><strong><bdi dir="ltr">BAD</bdi> (يعمل <bdi dir="ltr">Scan</bdi> لكل الـ <bdi dir="ltr">Terms</bdi> في الـ <bdi dir="ltr">Inverted Index</bdi> ويدمر <bdi dir="ltr">CPU</bdi> الكلاستر!):</strong></p>
+<div class="codehilite"><pre dir="ltr"><span></span><code dir="ltr"><span class="p">{</span><span class="w"> </span><span class="nt">"query"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"wildcard"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"title.keyword"</span><span class="p">:</span><span class="w"> </span><span class="s2">"*laptop*"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<p><strong><bdi dir="ltr">GOOD</bdi> (استخدم <code dir="ltr">match</code> مع <code dir="ltr">fuzziness</code> أو <code dir="ltr">edge_ngram</code> <bdi dir="ltr">Analyzer</bdi> للـ <bdi dir="ltr">Autocomplete</bdi>!):</strong></p>
+<div class="codehilite"><pre dir="ltr"><span></span><code dir="ltr"><span class="p">{</span><span class="w"> </span><span class="nt">"query"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"match"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"title"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">"query"</span><span class="p">:</span><span class="w"> </span><span class="s2">"laptop"</span><span class="p">,</span><span class="w"> </span><span class="nt">"fuzziness"</span><span class="p">:</span><span class="w"> </span><span class="s2">"AUTO"</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span><span class="w"> </span><span class="p">}</span>
+</code></pre></div>
+<h3 id="mistake-2-from-50000-size-20"><bdi dir="ltr">Mistake 2:</bdi> استخدام <code dir="ltr">from: 50000, size: 20</code> للترقيم العميق</h3>
+<p><strong>BAD:</strong> يرفضه <bdi dir="ltr">Elasticsearch</bdi> بـ <code dir="ltr">Result window is too large</code>، ورفع الحد يسبب <bdi dir="ltr">OutOfMemoryError</bdi>!<br/>
+<strong>GOOD:</strong> استخدم <strong><code dir="ltr">search_after</code></strong> مع <bdi dir="ltr">Tie-Breaker</bdi> فريد و <code dir="ltr">PIT</code>.</p>
+<hr/>
+<h2 dir="ltr" id="9-best-practices" style="text-align: right;">9. Best Practices</h2>
+<ol>
+<li><strong>افصل دائماً بين <code dir="ltr">must</code> (للـ <code dir="ltr">_score</code>) و <code dir="ltr">filter</code> (للفلاتر الدقيقة السريعة).</strong></li>
+<li><strong>لا تستخدم <bdi dir="ltr">Leading Wildcard</bdi> (<code dir="ltr">*term</code>) أو <code dir="ltr">regexp</code></strong> على ملايين الوثائق؛ صمّم <code dir="ltr">edge_ngram</code> <bdi dir="ltr">Analyzer</bdi> للـ <bdi dir="ltr">Autocomplete</bdi> أثناء وقت الفهرسة (<bdi dir="ltr">Index-Time Work -</bdi>&gt; <bdi dir="ltr">Fast Query-Time</bdi>!).</li>
+<li><strong>استخدم <code dir="ltr">search_after</code> + <code dir="ltr">PIT</code></strong> للـ <bdi dir="ltr">Infinite Scroll</bdi> وتصدير البيانات بدلاً من <code dir="ltr">from/size</code> العميق.</li>
+<li><strong>حدّد <code dir="ltr">_source</code> filtering</strong> (<code dir="ltr">"_source": ["id", "title", "price"]</code>) لعدم إرسال حقول ضخمة غير مطلوبة عبر الشبكة!</li>
+</ol>
+<hr/>
+<h2 dir="ltr" id="10-senior-insights" style="text-align: right;">10. Senior Insights</h2>
+<ul>
+<li>
+<p><strong>لماذا الـ <code dir="ltr">edge_ngram</code> عند الفهرسة (<bdi dir="ltr">Index-Time</bdi>) أذكى من <code dir="ltr">wildcard</code> عند البحث (<bdi dir="ltr">Query-Time</bdi>)؟</strong>
+  في محركات البحث، القاعدة الذهبية هي: <strong>"ادفع التكلفة مرة واحدة عند الفهرسة (<code dir="ltr">Index-Time</code>) لتجعل مليون عملية بحث (<code dir="ltr">Query-Time</code>) تتم في <code dir="ltr">2 ms</code>!"</strong> الـ <code dir="ltr">edge_ngram</code> يخزّن مقاطع الكلمة (<code dir="ltr">l</code>, <code dir="ltr">la</code>, <code dir="ltr">lap</code>, <code dir="ltr">lapt</code>, <code dir="ltr">lapto</code>, <code dir="ltr">laptop</code>) في الـ <bdi dir="ltr">Inverted Index</bdi> أثناء الكتابة، فيصبح الـ <bdi dir="ltr">Autocomplete</bdi> مجرد <bdi dir="ltr">Exact Lookup</bdi> فوري بدلاً من <bdi dir="ltr">Scan</bdi> مكلف!</p>
+</li>
+<li>
+<p><strong>حماية الكلاستر من <bdi dir="ltr">Aggregations</bdi> عالية التنوع (<bdi dir="ltr">High-Cardinality</bdi> <code dir="ltr">terms</code> Aggs):</strong> لا تعمل <code dir="ltr">terms</code> <bdi dir="ltr">Aggregation</bdi> على حقل فيه 10 مليون قيمة فريدة (مثل <code dir="ltr">userId</code> أو <code dir="ltr">sessionId</code>) مع <code dir="ltr">size: 100000</code> وإلا سينفجر الـ <bdi dir="ltr">JVM Heap</bdi>؛ استخدم <code dir="ltr">composite</code> <bdi dir="ltr">aggregation</bdi> للترقيم عبر الـ <bdi dir="ltr">Buckets</bdi> بأمان!</p>
+</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="11-interview-questions" style="text-align: right;">11. Interview Questions</h2>
+<h3 id="q1-junior-price-1000-must-filter-bool-query"><bdi dir="ltr">Q1</bdi> (<bdi dir="ltr">Junior</bdi>): إيه الفرق في الأداء بين وضع شرط <code dir="ltr">price &lt;= 1000</code> داخل <code dir="ltr">must</code> مقابل وضعه داخل <code dir="ltr">filter</code> في <code dir="ltr">bool</code> <bdi dir="ltr">query</bdi>؟</h3>
+<p><strong>Model Answer:</strong>
+وضعه داخل <strong><code dir="ltr">filter</code></strong> يعمل في <strong>Filter Context</strong>: لا يحسب <code dir="ltr">_score</code> ويُخزّن تلقائياً في <strong>Bitset Filter Cache</strong> في الذاكرة فيكون أسرع بكثير. أما وضعه داخل <strong><code dir="ltr">must</code></strong> فيعمل في <strong>Query Context</strong> ويهدر <bdi dir="ltr">CPU</bdi> في حساب <code dir="ltr">_score</code> غير مفيد ولا يستفيد من الـ <bdi dir="ltr">Filter Cache.</bdi></p>
+<ul>
+<li><strong>Follow-up:</strong> أي بند آخر يعمل في <bdi dir="ltr">Filter Context</bdi> بدون <code dir="ltr">_score</code>؟ (الإجابة: <strong><code dir="ltr">must_not</code></strong>).</li>
+<li><strong>Red Flag Answer:</strong> "الاثنين نفس الأداء بالضبط والفرق مجرد تنظيم للكود."</li>
+</ul>
+<h3 id="q2-mid-from-size-10000"><bdi dir="ltr">Q2</bdi> (<bdi dir="ltr">Mid</bdi>): لماذا يفشل الترقيم العميق بـ <code dir="ltr">from + size</code> بعد 10,000 نتيجة، وكيف تحل المشكلة رسمياً؟</h3>
+<p><strong>Model Answer:</strong>
+في <code dir="ltr">from: 10000, size: 20</code> على <bdi dir="ltr">Index</bdi> فيه 5 <bdi dir="ltr">Shards</bdi>، يضطر كل <bdi dir="ltr">Shard</bdi> لجلب وفرز <code dir="ltr">10,020</code> وثيقة وإرسالها للـ <bdi dir="ltr">Coordinating Node</bdi> الذي يدمج ويفرز <code dir="ltr">50,100</code> وثيقة ليرجع 20 فقط — مما يستهلك <bdi dir="ltr">RAM</bdi> و <bdi dir="ltr">CPU</bdi> بشكل هائل! الحل الرسمي هو <strong><code dir="ltr">search_after</code></strong> (<bdi dir="ltr">Cursor-Based Pagination</bdi>) بتمرير قيم <code dir="ltr">sort</code> لآخر وثيقة مع <bdi dir="ltr">Tie-Breaker</bdi> فريد (و <strong><code dir="ltr">PIT</code></strong> لتثبيت اللقطة)، فيجلب كل <bdi dir="ltr">Shard 20</bdi> وثيقة فقط بأداء ثابت!</p>
+<ul>
+<li><strong>Follow-up:</strong> ما العيب الوحيد في <code dir="ltr">search_after</code> مقارنة بـ <code dir="ltr">from/size</code>؟ (الإجابة: لا يدعم القفز العشوائي مباشرة إلى "صفحة رقم 47"؛ هو مخصص للتنقل التسلسلي <bdi dir="ltr">Next Page / Infinite Scroll</bdi>).</li>
+<li><strong>Red Flag Answer:</strong> "نرفع <code dir="ltr">index.max_result_window</code> إلى 10 مليون."</li>
+</ul>
+<h3 id="q3-senior-samsung-samsung-apple-xiaomi-facets"><bdi dir="ltr">Q3</bdi> (<bdi dir="ltr">Senior</bdi>): في متجر إلكتروني، عند اختيار المستخدم فلتر ماركة <code dir="ltr">"Samsung"</code>، كيف تعرض له منتجات <bdi dir="ltr">Samsung</bdi> فقط مع بقاء باقي الماركات (<code dir="ltr">Apple</code>, <code dir="ltr">Xiaomi</code>) ظاهرة بأعدادها الصحيحة في الـ <bdi dir="ltr">Facets</bdi> الجانبية؟</h3>
+<p><strong>Model Answer:</strong>
+بوضع فلتر الماركة المختارة داخل <strong><code dir="ltr">post_filter</code></strong> بدلاً من <code dir="ltr">query.bool.filter</code>! لأن <bdi dir="ltr">Elasticsearch</bdi> ينفّذ الـ <code dir="ltr">aggs</code> على نتائج <code dir="ltr">query</code> <strong>قبل</strong> تطبيق <code dir="ltr">post_filter</code>، فتظل أعداد كل الماركات الأخرى ظاهرة في الـ <code dir="ltr">aggs</code> بينما يُعرض في <code dir="ltr">hits</code> منتجات <bdi dir="ltr">Samsung</bdi> فقط!</p>
+<ul>
+<li><strong>Follow-up:</strong> كيف تصمم <bdi dir="ltr">Autocomplete</bdi> سريع لمليون منتج بدون استخدام <code dir="ltr">wildcard: "*term*"</code>؟ (الإجابة: باستخدام <bdi dir="ltr">Custom Analyzer</bdi> يعتمد على <strong><code dir="ltr">edge_ngram</code></strong> <bdi dir="ltr">token filter</bdi> عند الفهرسة و <code dir="ltr">standard</code> <bdi dir="ltr">analyzer</bdi> عند البحث، أو باستخدام <code dir="ltr">search_as_you_type</code> field type!).</li>
+<li><strong>Red Flag Answer:</strong> "نعمل استعلامين منفصلين لـ <bdi dir="ltr">Elasticsearch</bdi> في كل نقرة."</li>
+</ul>
+<hr/>
+<h2 dir="ltr" id="12-cheat-sheet" style="text-align: right;">12. Cheat Sheet</h2>
+<table>
+<thead>
+<tr>
+<th>المفهوم</th>
+<th>القاعدة السريعة</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong><code dir="ltr">must</code> vs <code dir="ltr">filter</code></strong></td>
+<td>النص والترجيح في <code dir="ltr">must</code>/<code dir="ltr">should</code> · الفلاتر الدقيقة (<code dir="ltr">term</code>/<code dir="ltr">range</code>) في <code dir="ltr">filter</code>/<code dir="ltr">must_not</code></td>
+</tr>
+<tr>
+<td><strong>Typo Tolerance</strong></td>
+<td><code dir="ltr">"fuzziness": "AUTO"</code> داخل <code dir="ltr">match</code> / <code dir="ltr">multi_match</code></td>
+</tr>
+<tr>
+<td><strong>Field Boosting</strong></td>
+<td><code dir="ltr">"fields": ["title^3", "sku^5", "description"]</code></td>
+</tr>
+<tr>
+<td><strong>Deep Pagination</strong></td>
+<td>استخدم <strong><code dir="ltr">search_after</code></strong> + Tie-Breaker + <strong><code dir="ltr">PIT</code></strong> (لا ترفع <code dir="ltr">max_result_window</code>!)</td>
+</tr>
+<tr>
+<td><strong>Faceted Filtering</strong></td>
+<td>استخدم <code dir="ltr">aggs</code> للعدّ + <code dir="ltr">post_filter</code> لإبقاء الخيارات الأخرى ظاهرة</td>
+</tr>
+</tbody>
+</table>
+  </main>
+  <script>
+(function() {
+  const saved = localStorage.getItem('sg-theme');
+  if (saved) document.documentElement.setAttribute('data-theme', saved);
+  const btn = document.getElementById('themeToggle');
+  if (btn) {
+    btn.addEventListener('click', () => {
+      const cur = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', cur);
+      localStorage.setItem('sg-theme', cur);
+    });
+  }
+})();
+</script>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <script>
+    if (window.mermaid) {
+      mermaid.initialize({ startOnLoad: true, theme: 'neutral', securityLevel: 'loose' });
+    }
+  </script>
+</body>
+</html>
